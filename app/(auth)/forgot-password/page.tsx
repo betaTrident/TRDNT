@@ -1,7 +1,8 @@
 'use client'
 
+import { zodResolver } from '@hookform/resolvers/zod'
 import Link from 'next/link'
-import { useState, type FormEvent } from 'react'
+import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -14,20 +15,41 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  forgotPasswordSchema,
+  type ForgotPasswordFormValues,
+} from '@/lib/schemas/auth.schema'
+import { createClient } from '@/lib/supabase/client'
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const form = useForm<ForgotPasswordFormValues>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: '' },
+  })
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setIsSubmitting(true)
+  const isSubmitting = form.formState.isSubmitting
 
-    // Phase 0 stub — password reset wiring arrives in a later slice.
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    toast.info('Password reset is not wired yet.')
+  async function onSubmit(values: ForgotPasswordFormValues) {
+    try {
+      const supabase = createClient()
+      const redirectTo = `${window.location.origin}/reset-password`
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        values.email,
+        { redirectTo }
+      )
 
-    setIsSubmitting(false)
+      if (error) {
+        toast.error(error.message)
+        return
+      }
+
+      toast.success('Check your email for a reset link.')
+      form.reset()
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unable to send reset link'
+      toast.error(message)
+    }
   }
 
   return (
@@ -39,7 +61,7 @@ export default function ForgotPasswordPage() {
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
             <Input
@@ -47,10 +69,14 @@ export default function ForgotPasswordPage() {
               type="email"
               autoComplete="email"
               placeholder="you@shop.com"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
+              disabled={isSubmitting}
+              {...form.register('email')}
             />
+            {form.formState.errors.email && (
+              <p className="text-xs text-destructive">
+                {form.formState.errors.email.message}
+              </p>
+            )}
           </div>
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? 'Sending…' : 'Send reset link'}

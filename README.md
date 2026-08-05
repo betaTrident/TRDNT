@@ -46,13 +46,34 @@ NEXT_PUBLIC_APP_ENV=development
 - **PWA:** `@ducanh2912/next-pwa` (disabled in development)
 - **Deploy:** Cloudflare Pages via OpenNext
 
-## Phase 0 status
+## Phase status
 
-Foundation complete on `feat/phase-0-foundation`:
+**Phase 0** — Foundation (Next.js, design system, Supabase clients, PWA, CI)  
+**Phase 1** — Auth + RBAC (on `feat/phase-1-auth-rbac`)
 
-- Industrial Atelier design system + auth/app shells
-- Supabase clients, middleware RBAC, migration `0001_auth_rbac` + seed
-- PWA manifest/icons + production service worker
-- CI quality workflow
+- RLS on auth tables + `audit_logs` / `pin_rate_limits`
+- Profile bootstrap trigger on signup
+- `useAuth` / guards / role-aware app shell
+- Manager PIN set + `/api/pos/verify-pin` (HMAC override token, rate-limited)
+- Settings / Users / Purchasing placeholder pages
 
-**Still needed for live auth / deploy:** create a Supabase project, fill `.env.local`, apply migrations + seed, enable the custom access token hook, and set Cloudflare secrets for deploy.
+### Required manual step (Custom Access Token Hook)
+
+In [Supabase Dashboard → Authentication → Hooks](https://supabase.com/dashboard/project/gzwtuvsegjyjjbcyecrt/auth/hooks):
+
+1. Enable **Custom Access Token** hook  
+2. Point it to Postgres function: `public.custom_access_token_hook`  
+3. Sign out and sign in again so JWT gets `user_role` + `permissions`
+
+### Create your first admin
+
+Dashboard → Authentication → Users → Add user, then in SQL:
+
+```sql
+update public.profiles
+set role = 'superadmin',
+    role_id = (select id from public.roles where name = 'superadmin')
+where email = 'your@email.com';
+```
+
+Then re-login after the hook is enabled.

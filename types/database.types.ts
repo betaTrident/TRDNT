@@ -151,6 +151,74 @@ export interface Database {
           },
         ]
       }
+      audit_logs: {
+        Row: {
+          id: string
+          table_name: string
+          record_pk: string | null
+          action: 'INSERT' | 'UPDATE' | 'DELETE'
+          old_values: Json | null
+          new_values: Json | null
+          changed_by_id: string | null
+          ip_address: string | null
+          user_agent: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          table_name: string
+          record_pk?: string | null
+          action: 'INSERT' | 'UPDATE' | 'DELETE'
+          old_values?: Json | null
+          new_values?: Json | null
+          changed_by_id?: string | null
+          ip_address?: string | null
+          user_agent?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          table_name?: string
+          record_pk?: string | null
+          action?: 'INSERT' | 'UPDATE' | 'DELETE'
+          old_values?: Json | null
+          new_values?: Json | null
+          changed_by_id?: string | null
+          ip_address?: string | null
+          user_agent?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'audit_logs_changed_by_id_fkey'
+            columns: ['changed_by_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      pin_rate_limits: {
+        Row: {
+          key: string
+          attempt_count: number
+          window_started_at: string
+          updated_at: string
+        }
+        Insert: {
+          key: string
+          attempt_count?: number
+          window_started_at?: string
+          updated_at?: string
+        }
+        Update: {
+          key?: string
+          attempt_count?: number
+          window_started_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
@@ -159,6 +227,14 @@ export interface Database {
           event: Json
         }
         Returns: Json
+      }
+      handle_new_user: {
+        Args: Record<string, never>
+        Returns: undefined
+      }
+      handle_profile_role_sync: {
+        Args: Record<string, never>
+        Returns: undefined
       }
     }
     Enums: Record<string, never>
