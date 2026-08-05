@@ -9,6 +9,7 @@ import {
   PERMISSIONS,
   type PermissionKey,
 } from '@/lib/permissions'
+import { syncCatalogForOffline } from '@/lib/offline/catalog'
 import { queryKeys } from '@/lib/query-keys'
 import { createClient } from '@/lib/supabase/client'
 import type { UserRole } from '@/types/database.types'
@@ -86,6 +87,16 @@ export function useAuth() {
   const permissions = readAppMetadataPermissions(user)
 
   useEffect(() => {
+    if (!user) {
+      return
+    }
+
+    void syncCatalogForOffline().catch((error: unknown) => {
+      console.warn('Offline catalog sync failed', error)
+    })
+  }, [user])
+
+  useEffect(() => {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(() => {
@@ -140,10 +151,28 @@ export function usePermissions() {
     isLoading,
     permissions,
     role,
-    canReadProducts: hasPermission(PERMISSIONS.products.read),
-    canWriteProducts: hasPermission(PERMISSIONS.products.write),
-    canViewProductCost: hasPermission(PERMISSIONS.products.cost),
-    canAdjustInventory: hasPermission(PERMISSIONS.inventory.adjust),
+    canReadProducts:
+      hasPermission(PERMISSIONS.products.read) ||
+      role === 'admin' ||
+      role === 'superadmin' ||
+      role === 'staff',
+    canWriteProducts:
+      hasPermission(PERMISSIONS.products.write) ||
+      role === 'admin' ||
+      role === 'superadmin',
+    canViewProductCost:
+      hasPermission(PERMISSIONS.products.cost) ||
+      role === 'admin' ||
+      role === 'superadmin',
+    canReadInventory:
+      hasPermission(PERMISSIONS.inventory.read) ||
+      role === 'admin' ||
+      role === 'superadmin' ||
+      role === 'staff',
+    canAdjustInventory:
+      hasPermission(PERMISSIONS.inventory.adjust) ||
+      role === 'admin' ||
+      role === 'superadmin',
     canVoidPosSale: hasPermission(PERMISSIONS.pos.void),
     canManageUsers: hasPermission(PERMISSIONS.users.update),
     canUpdateRolePermissions: hasPermission(

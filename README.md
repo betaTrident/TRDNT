@@ -49,7 +49,10 @@ NEXT_PUBLIC_APP_ENV=development
 ## Phase status
 
 **Phase 0** — Foundation (Next.js, design system, Supabase clients, PWA, CI)  
-**Phase 1** — Auth + RBAC (on `feat/phase-1-auth-rbac`)
+**Phase 1** — Auth + RBAC (on `feat/phase-1-auth-rbac`)  
+**Phase 2** — Catalog + Inventory (on `feat/phase-2-catalog-inventory`)
+
+### Phase 1
 
 - RLS on auth tables + `audit_logs` / `pin_rate_limits`
 - Profile bootstrap trigger on signup
@@ -57,6 +60,14 @@ NEXT_PUBLIC_APP_ENV=development
 - Manager PIN set + `/api/pos/verify-pin` (HMAC override token, rate-limited on failed attempts only)
 - Settings page + **Users admin** (invite, role change, deactivate/reactivate, password reset)
 - Dashboard permission gate indicators (`products:cost`, permission count)
+
+### Phase 2
+
+- Catalog schema (UOM, brands, categories, tax, products, variants, barcodes, vehicles)
+- Inventory schema (warehouses, stock, movements, adjustments) + `adjust_stock` RPC
+- `/catalog` and `/inventory` pages with permission-gated cost and adjust
+- Offline IndexedDB catalog sync on login
+- Seed: MAIN warehouse, NO_TAX, PCS, sample categories
 
 ### Required manual step (Custom Access Token Hook)
 

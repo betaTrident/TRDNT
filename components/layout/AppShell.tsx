@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 
 import { AuthGuard } from '@/components/guards/AuthGuard'
 import { Button } from '@/components/ui/button'
-import { useAuth } from '@/lib/auth/useAuth'
+import { useAuth, usePermissions } from '@/lib/auth/useAuth'
 import { cn } from '@/lib/utils'
 
 type AppShellProps = {
@@ -19,6 +19,7 @@ const navLinkClass =
 export function AppShell({ children }: AppShellProps) {
   const router = useRouter()
   const { user, role, isLoading, signOut } = useAuth()
+  const { canReadProducts, canReadInventory } = usePermissions()
 
   const isAdmin = role === 'admin' || role === 'superadmin'
 
@@ -27,6 +28,37 @@ export function AppShell({ children }: AppShellProps) {
     router.push('/login')
     router.refresh()
   }
+
+  const navItems = (
+    <>
+      <Link href="/dashboard" className={navLinkClass}>
+        Dashboard
+      </Link>
+      {canReadProducts ? (
+        <Link href="/catalog" className={navLinkClass}>
+          Catalog
+        </Link>
+      ) : null}
+      {canReadInventory ? (
+        <Link href="/inventory" className={navLinkClass}>
+          Inventory
+        </Link>
+      ) : null}
+      {isAdmin ? (
+        <>
+          <Link href="/users" className={navLinkClass}>
+            Users
+          </Link>
+          <Link href="/purchasing" className={navLinkClass}>
+            Purchasing
+          </Link>
+        </>
+      ) : null}
+      <Link href="/settings" className={navLinkClass}>
+        Settings
+      </Link>
+    </>
+  )
 
   return (
     <AuthGuard>
@@ -43,24 +75,7 @@ export function AppShell({ children }: AppShellProps) {
                 </span>
                 TRDNT
               </Link>
-              <nav className="hidden items-center gap-1 sm:flex">
-                <Link href="/dashboard" className={navLinkClass}>
-                  Dashboard
-                </Link>
-                {isAdmin && (
-                  <>
-                    <Link href="/users" className={navLinkClass}>
-                      Users
-                    </Link>
-                    <Link href="/purchasing" className={navLinkClass}>
-                      Purchasing
-                    </Link>
-                  </>
-                )}
-                <Link href="/settings" className={navLinkClass}>
-                  Settings
-                </Link>
-              </nav>
+              <nav className="hidden items-center gap-1 sm:flex">{navItems}</nav>
             </div>
             <div className="flex items-center gap-3">
               {!isLoading && user && (
@@ -89,22 +104,7 @@ export function AppShell({ children }: AppShellProps) {
               'mx-auto max-w-7xl'
             )}
           >
-            <Link href="/dashboard" className={navLinkClass}>
-              Dashboard
-            </Link>
-            {isAdmin && (
-              <>
-                <Link href="/users" className={navLinkClass}>
-                  Users
-                </Link>
-                <Link href="/purchasing" className={navLinkClass}>
-                  Purchasing
-                </Link>
-              </>
-            )}
-            <Link href="/settings" className={navLinkClass}>
-              Settings
-            </Link>
+            {navItems}
           </nav>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
