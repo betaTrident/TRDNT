@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { signOverrideToken } from '@/lib/override-token'
 import { verifyManagerPin } from '@/lib/pin'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { peekRateLimit, recordFailedAttempt } from '@/lib/rate-limit'
 import { verifyPinSchema } from '@/lib/schemas/pos.schema'
 import {
   createServerSupabaseClient,
@@ -24,12 +24,10 @@ export async function POST(request: NextRequest) {
     request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
     'unknown'
 
-  const limited = await checkRateLimit(
-    createServiceRoleClient(),
-    `pin:${user.id}:${ip}`,
-    5,
-    15 * 60
-  )
+  const adminClient = createServiceRoleClient()
+  const rateLimitKey = `pin:${user.id}:${ip}`
+
+  const limited = await peekRateLimit(adminClient, rateLimitKey, 5, 15 * 60)
   if (limited) {
     return NextResponse.json(
       { error: 'Too many attempts. Try again in 15 minutes.' },
@@ -50,7 +48,6 @@ export async function POST(request: NextRequest) {
   }
 
   const { pin, cart_hash } = parsed.data
-  const adminClient = createServiceRoleClient()
 
   const { data: profiles, error: profilesError } = await adminClient
     .from('profiles')
@@ -78,6 +75,20 @@ export async function POST(request: NextRequest) {
   ).find((profile) => profile !== null)
 
   if (!match) {
+    const nowLimited = await recordFailedAttempt(
+      adminClient,
+      rateLimitKey,
+      5,
+      15 * 60
+    )
+
+    if (nowLimited) {
+      return NextResponse.json(
+        { error: 'Too many attempts. Try again in 15 minutes.' },
+        { status: 429 }
+      )
+    }
+
     return NextResponse.json({ error: 'Invalid PIN' }, { status: 401 })
   }
 

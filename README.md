@@ -54,10 +54,13 @@ NEXT_PUBLIC_APP_ENV=development
 - RLS on auth tables + `audit_logs` / `pin_rate_limits`
 - Profile bootstrap trigger on signup
 - `useAuth` / guards / role-aware app shell
-- Manager PIN set + `/api/pos/verify-pin` (HMAC override token, rate-limited)
-- Settings / Users / Purchasing placeholder pages
+- Manager PIN set + `/api/pos/verify-pin` (HMAC override token, rate-limited on failed attempts only)
+- Settings page + **Users admin** (invite, role change, deactivate/reactivate, password reset)
+- Dashboard permission gate indicators (`products:cost`, permission count)
 
 ### Required manual step (Custom Access Token Hook)
+
+Phase 1 RBAC depends on JWT claims from the hook below. Enable it before testing invite/permission gates.
 
 In [Supabase Dashboard → Authentication → Hooks](https://supabase.com/dashboard/project/gzwtuvsegjyjjbcyecrt/auth/hooks):
 

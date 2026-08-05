@@ -1,9 +1,11 @@
 'use client'
 
-import { useAuth } from '@/lib/auth/useAuth'
+import { useAuth, usePermissions } from '@/lib/auth/useAuth'
+import { PERMISSIONS } from '@/lib/permissions'
 
 export default function DashboardPage() {
   const { user, role, permissions, isLoading } = useAuth()
+  const { canViewProductCost } = usePermissions()
 
   return (
     <div className="space-y-6">
@@ -15,7 +17,7 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-border bg-ia-surface-card p-4">
           <p className="ia-label">Signed in as</p>
           <p className="mt-2 text-sm font-medium text-ia-on-surface">
@@ -32,6 +34,12 @@ export default function DashboardPage() {
           <p className="ia-label">Permissions</p>
           <p className="mt-2 text-sm font-medium text-ia-on-surface">
             {isLoading ? 'Loading…' : permissions.length}
+          </p>
+        </div>
+        <div className="rounded-lg border border-border bg-ia-surface-card p-4">
+          <p className="ia-label">{PERMISSIONS.products.cost}</p>
+          <p className="mt-2 text-sm font-medium text-ia-on-surface">
+            {isLoading ? 'Loading…' : canViewProductCost ? 'Granted' : 'Denied'}
           </p>
         </div>
       </div>

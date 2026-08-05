@@ -2,66 +2,95 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { Database } from '@/types/database.types'
 
+type RateLimitClient = SupabaseClient<Database>
+
+type RateLimitRow = {
+  attempt_count: number
+  window_started_at: string
+}
+
+async function loadRateLimitRow(
+  client: RateLimitClient,
+  key: string
+): Promise<RateLimitRow | null> {
+  const { data: existing, error: selectError } = await client
+    .from('pin_rate_limits')
+    .select('attempt_count, window_started_at')
+    .eq('key', key)
+    .maybeSingle()
+
+  if (selectError) {
+    console.error('rate-limit select error:', selectError)
+    throw selectError
+  }
+
+  return existing
+}
+
+function isWindowExpired(windowStartedAt: string, windowSeconds: number) {
+  const now = Date.now()
+  const windowStart = now - windowSeconds * 1000
+  return new Date(windowStartedAt).getTime() < windowStart
+}
+
 /**
- * Returns true when the caller is rate-limited (blocked).
- * Fails closed on database errors — appropriate for PIN verification.
+ * Returns true when the caller is already rate-limited (blocked).
+ * Does not increment the attempt counter.
  */
-export async function checkRateLimit(
-  client: SupabaseClient<Database>,
+export async function peekRateLimit(
+  client: RateLimitClient,
+  key: string,
+  maxAttempts: number,
+  windowSeconds: number
+): Promise<boolean> {
+  try {
+    const existing = await loadRateLimitRow(client, key)
+
+    if (!existing) {
+      return false
+    }
+
+    if (isWindowExpired(existing.window_started_at, windowSeconds)) {
+      return false
+    }
+
+    return existing.attempt_count >= maxAttempts
+  } catch (error) {
+    console.error('rate-limit peek unexpected error:', error)
+    return true
+  }
+}
+
+/**
+ * Records a failed attempt and returns true when the caller is now blocked.
+ */
+export async function recordFailedAttempt(
+  client: RateLimitClient,
   key: string,
   maxAttempts: number,
   windowSeconds: number
 ): Promise<boolean> {
   try {
     const now = new Date()
-    const windowStart = new Date(now.getTime() - windowSeconds * 1000)
+    const existing = await loadRateLimitRow(client, key)
 
-    const { data: existing, error: selectError } = await client
-      .from('pin_rate_limits')
-      .select('attempt_count, window_started_at')
-      .eq('key', key)
-      .maybeSingle()
-
-    if (selectError) {
-      console.error('rate-limit select error:', selectError)
-      return true
-    }
-
-    if (!existing) {
-      const { error: insertError } = await client.from('pin_rate_limits').insert({
-        key,
-        attempt_count: 1,
-        window_started_at: now.toISOString(),
-        updated_at: now.toISOString(),
-      })
-
-      if (insertError) {
-        console.error('rate-limit insert error:', insertError)
-        return true
-      }
-
-      return false
-    }
-
-    const windowStartedAt = new Date(existing.window_started_at)
-    const windowExpired = windowStartedAt < windowStart
-
-    if (windowExpired) {
-      const { error: resetError } = await client
-        .from('pin_rate_limits')
-        .update({
+    if (!existing || isWindowExpired(existing.window_started_at, windowSeconds)) {
+      const { error: upsertError } = await client.from('pin_rate_limits').upsert(
+        {
+          key,
           attempt_count: 1,
           window_started_at: now.toISOString(),
           updated_at: now.toISOString(),
-        })
-        .eq('key', key)
+        },
+        { onConflict: 'key' }
+      )
 
-      if (resetError) {
-        console.error('rate-limit reset error:', resetError)
+      if (upsertError) {
+        console.error('rate-limit upsert error:', upsertError)
         return true
       }
 
-      return false
+      return 1 >= maxAttempts
     }
 
     const nextCount = existing.attempt_count + 1
@@ -79,9 +108,27 @@ export async function checkRateLimit(
       return true
     }
 
-    return nextCount > maxAttempts
+    return nextCount >= maxAttempts
   } catch (error) {
-    console.error('rate-limit unexpected error:', error)
+    console.error('rate-limit record unexpected error:', error)
     return true
   }
+}
+
+/**
+ * Returns true when the caller is rate-limited (blocked).
+ * Increments the attempt counter — prefer peek + recordFailedAttempt for PIN flows.
+ */
+export async function checkRateLimit(
+  client: RateLimitClient,
+  key: string,
+  maxAttempts: number,
+  windowSeconds: number
+): Promise<boolean> {
+  const blocked = await peekRateLimit(client, key, maxAttempts, windowSeconds)
+  if (blocked) {
+    return true
+  }
+
+  return recordFailedAttempt(client, key, maxAttempts, windowSeconds)
 }
