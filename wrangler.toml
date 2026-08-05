@@ -1,0 +1,10 @@
+name = "trdnt-pos"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# OpenNext for Cloudflare output directory — configure when deploying:
+#   npx @opennextjs/cloudflare build
+#   pages_build_output_dir = ".open-next/cloudflare"
+#
+# Phase 0: deploy script is a placeholder until OpenNext build is wired in CI.
+# Requires CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID GitHub secrets.
