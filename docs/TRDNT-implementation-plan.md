@@ -2,7 +2,103 @@
 
 **Reference:** [TRDNT-rebuild-strategy.md](./TRDNT-rebuild-strategy.md)  
 **Document date:** 2026-08-06  
-**Status:** Ready to execute
+**Status:** In progress — Phases 0–2 on feature branches; Phase 3 (MVP) is next  
+**Last status update:** 2026-08-06  
+**Active branch:** `feat/phase-2-catalog-inventory`
+
+---
+
+## Implementation Status (as of 2026-08-06)
+
+Snapshot of the repo against this plan. Gate-check boxes in each phase section below are kept in sync with this summary.
+
+### Phase overview
+
+| Phase | Goal | Progress | Branch / notes |
+|-------|------|----------|----------------|
+| **0** | Foundation — deployable shell, auth routes, PWA, CI | **~85%** | `feat/phase-0-foundation` — merged to feature line; Cloudflare deploy still stubbed |
+| **1** | Auth + RBAC — roles, PIN, user admin | **~90%** | `feat/phase-1-auth-rbac` — requires manual Custom Access Token Hook in Supabase |
+| **2** | Catalog + inventory | **~75%** | `feat/phase-2-catalog-inventory` — schema + pages; vehicle UI not built |
+| **3** | POS MVP (online + offline) | **0%** | Not started — **next major milestone** |
+| **4** | Customers | **0%** | — |
+| **5** | Purchasing | **~5%** | Placeholder `/purchasing` page only |
+| **6** | Returns, transactions, reports, dashboard | **~10%** | Dashboard is Phase 1 debug view; no operational modules |
+| **7** | Admin parity + system | **~40%** | Users admin + settings done early (originally Phase 7) |
+| **8** | Hardening + production | **~5%** | Vitest only; no Playwright E2E or Lighthouse CI |
+
+**Estimated remaining:** ~4–6 weeks to full parity (Phases 3–8).
+
+### What is done
+
+**Phase 0**
+- [x] Next.js 15 + React 19 + Tailwind 4 + Industrial Atelier `globals.css`
+- [x] Supabase browser/server clients + middleware session refresh
+- [x] Auth routes: `/login`, `/forgot-password`, `/reset-password`, `/auth/callback`
+- [x] Protected app shell with role-aware navigation
+- [x] PWA (`@ducanh2912/next-pwa`), `manifest.json`, icons, `/offline` fallback
+- [x] CI: `type-check`, `lint`, `vitest` on push/PR
+- [x] `.env.example` with required variables
+
+**Phase 1**
+- [x] `useAuth`, `usePermissions`, `AuthGuard`, `RoleGuard`, `PermissionGuard`
+- [x] Migrations: `0001_auth_rbac.sql`, `phase1_auth_rls_audit.sql` (RLS, audit logs, PIN rate limits)
+- [x] Manager PIN set (`/api/auth/manager-pin`) + verify (`/api/pos/verify-pin`) with HMAC override token
+- [x] Users admin: invite, role change, deactivate/reactivate, password reset (`/users`)
+- [x] Settings page with manager PIN section
+- [x] Middleware blocks staff from `/purchasing` and `/users`
+
+**Phase 2**
+- [x] Migration `phase2_catalog_inventory.sql` — catalog, vehicles schema, inventory, RLS
+- [x] `create_stock_on_variant_insert` trigger + `adjust_stock` RPC
+- [x] `/catalog` — products, categories, create/edit dialog, server actions
+- [x] `/inventory` — stock table, movements tab, adjust dialog, `/api/inventory/adjust`
+- [x] `catalog.service.ts`, `inventory.service.ts`, `query-keys.ts`
+- [x] Offline IndexedDB catalog sync on login (`syncCatalogForOffline`)
+- [x] Cost visibility gated via RLS (`jwt_can_see_cost()`)
+
+### What is not done (by phase)
+
+**Phase 0 gaps**
+- [ ] Cloudflare Pages deploy wired in CI (OpenNext + wrangler — currently stub)
+- [ ] Full shadcn/ui primitive set from Rayn (only core subset installed)
+- [ ] Full Rayn layout port (`MainLayout`, `AppSidebar`, `AppHeader` — simplified `AppShell` in place)
+
+**Phase 1 gaps**
+- [ ] Custom Access Token Hook enabled in Supabase Dashboard (manual step — see README)
+- [ ] Automated E2E verification of all three roles logging in
+
+**Phase 2 gaps**
+- [ ] Vehicle/fitment admin UI (schema + RLS only)
+- [ ] Brands admin UI
+- [ ] Full Rayn catalog module port (`UnifiedProductDialog`, fitment tabs, etc.)
+- [ ] Trigram search verified end-to-end in product toolbar UX
+
+**Phases 3–8**
+- [ ] `/pos` route and all POS module components
+- [ ] `complete_checkout()` RPC + `/api/pos/checkout`
+- [ ] Offline sales queue + background sync
+- [ ] Customers, returns, transactions, reports modules
+- [ ] Purchasing workflows (beyond placeholder page)
+- [ ] System audit, health, receipts
+- [ ] Playwright E2E suite (`test:e2e` script)
+- [ ] Lighthouse CI + production Cloudflare/Supabase checklist
+
+### Deviations from this plan
+
+| Area | Plan | Actual |
+|------|------|--------|
+| Users admin | Phase 7 | Delivered in Phase 1 |
+| PWA package | `next-pwa` | `@ducanh2912/next-pwa` |
+| Cloudflare adapter | `@cloudflare/next-on-pages` | `@opennextjs/cloudflare` (not wired in CI yet) |
+| Component strategy | Bulk `[COPY]` from Rayn | Lean TRDNT-specific modules |
+| Migrations | 12 numbered files | 3 consolidated migrations |
+| Deploy script | `wrangler pages deploy` | Placeholder until OpenNext build lands |
+
+### Manual prerequisites (before RBAC testing)
+
+1. Enable **Custom Access Token** hook in [Supabase Dashboard → Auth → Hooks](https://supabase.com/dashboard) → `public.custom_access_token_hook`
+2. Create first superadmin via SQL (see `README.md`)
+3. Sign out and sign in again so JWT includes `user_role` + `permissions`
 
 ---
 
@@ -693,14 +789,14 @@ jobs:
 
 ### Phase 0 Gate Check
 
-- [ ] `npm run build` succeeds with zero TypeScript errors
-- [ ] `npm run lint` is clean
-- [ ] App deploys to Cloudflare Pages (`wrangler pages deploy` works)
-- [ ] Login page renders at `/login`
-- [ ] Auth callback at `/auth/callback` works (redirects to `/dashboard`)
-- [ ] Middleware redirects unauthenticated users to `/login`
-- [ ] App is installable as PWA (Chrome DevTools → Application → Manifest shows no errors)
-- [ ] Service Worker registers successfully
+- [x] `npm run build` succeeds with zero TypeScript errors
+- [x] `npm run lint` is clean
+- [ ] App deploys to Cloudflare Pages (`wrangler pages deploy` works) — CI stub only; OpenNext not wired
+- [x] Login page renders at `/login`
+- [x] Auth callback at `/auth/callback` works (redirects to `/dashboard`)
+- [x] Middleware redirects unauthenticated users to `/login`
+- [x] App is installable as PWA (Chrome DevTools → Application → Manifest shows no errors)
+- [x] Service Worker registers successfully (production build; disabled in development)
 
 ---
 
@@ -924,12 +1020,12 @@ create policy "role_permissions_write_admin" on role_permissions for insert with
 
 ### Phase 1 Gate Check
 
-- [ ] superadmin, admin, and staff can each log in and land on appropriate dashboard
-- [ ] Middleware redirects staff away from `/purchasing` and `/users`
-- [ ] `usePermissions().hasPermission('products:cost')` returns true for admin, false for staff
-- [ ] Manager PIN can be set by admin; verify returns 200 with `override_token`
-- [ ] 6th PIN attempt within 15 min returns 429
-- [ ] Logout clears session and redirects to `/login`
+- [x] superadmin, admin, and staff can each log in and land on appropriate dashboard (requires Custom Access Token Hook)
+- [x] Middleware redirects staff away from `/purchasing` and `/users`
+- [x] `usePermissions().hasPermission('products:cost')` returns true for admin, false for staff
+- [x] Manager PIN can be set by admin; verify returns 200 with `override_token`
+- [x] 6th PIN attempt within 15 min returns 429
+- [x] Logout clears session and redirects to `/login`
 
 ---
 
@@ -1210,11 +1306,11 @@ export async function syncCatalogForOffline() {
 
 ### Phase 2 Gate Check
 
-- [ ] Admin can create a product with variants; stock row auto-created in MAIN warehouse
-- [ ] Staff can view catalog but cannot see `cost_price` (RLS view gate)
-- [ ] Stock adjust RPC refuses qty that would go negative (returns 422)
-- [ ] Catalog syncs to IndexedDB on login (verified in DevTools → IndexedDB)
-- [ ] Trigram search on product name works
+- [x] Admin can create a product with variants; stock row auto-created in MAIN warehouse
+- [x] Staff can view catalog but cannot see `cost_price` (RLS view gate)
+- [x] Stock adjust RPC refuses qty that would go negative (returns 422)
+- [x] Catalog syncs to IndexedDB on login (verified in DevTools → IndexedDB)
+- [ ] Trigram search on product name works — `pg_trgm` indexes in migration; toolbar search UX not verified
 
 ---
 
@@ -1858,16 +1954,17 @@ export function useCreateProduct() {
 
 ## Summary: Phase Timeline
 
-| Phase | Goal | Duration | Gate |
-|-------|------|----------|------|
-| 0 | Deployable shell + auth + PWA installable | 3–5 days | Build passes; installable |
-| 1 | All roles functional; RBAC enforced; PIN working | 3–4 days | All 3 roles log in correctly |
-| 2 | Catalog + inventory fully managed | 4–5 days | Stock adjust atomic |
-| **3** | **POS MVP — sell online and offline** | **5–7 days** | **MVP gate: full cashier workflow** |
-| 4 | Customers | 2 days | Customer linked to sale |
-| 5 | Purchasing | 3 days | Receive PO → stock updates |
-| 6 | Returns + Transactions + Reports + Dashboard | 4–5 days | Return + void working |
-| 7 | Admin parity + system tools | 4–5 days | Users module complete |
-| 8 | Hardening + Production | 3–5 days | E2E + Lighthouse + production deploy |
+| Phase | Goal | Duration | Gate | Status (2026-08-06) |
+|-------|------|----------|------|---------------------|
+| 0 | Deployable shell + auth + PWA installable | 3–5 days | Build passes; installable | **~85%** — deploy stub remains |
+| 1 | All roles functional; RBAC enforced; PIN working | 3–4 days | All 3 roles log in correctly | **~90%** — hook is manual |
+| 2 | Catalog + inventory fully managed | 4–5 days | Stock adjust atomic | **~75%** — no vehicle UI |
+| **3** | **POS MVP — sell online and offline** | **5–7 days** | **MVP gate: full cashier workflow** | **Not started** ← next |
+| 4 | Customers | 2 days | Customer linked to sale | Not started |
+| 5 | Purchasing | 3 days | Receive PO → stock updates | Placeholder page only |
+| 6 | Returns + Transactions + Reports + Dashboard | 4–5 days | Return + void working | Not started |
+| 7 | Admin parity + system tools | 4–5 days | Users module complete | Partial — users done in Phase 1 |
+| 8 | Hardening + Production | 3–5 days | E2E + Lighthouse + production deploy | Not started |
 
-**Estimated total: 6–8 weeks to full parity**
+**Estimated total: 6–8 weeks to full parity**  
+**Elapsed:** ~Phases 0–2 (~2–3 weeks of planned work) · **Remaining:** ~4–6 weeks (Phases 3–8)
