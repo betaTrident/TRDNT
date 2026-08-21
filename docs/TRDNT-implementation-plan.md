@@ -28,7 +28,7 @@ Snapshot of the repo against this plan. Gate-check boxes in each phase section b
 
 **Estimated remaining:** ~4–6 weeks to full parity (Phases 3–8).
 
-### What is done
+### What is done and implemented
 
 **Phase 0**
 - [x] Next.js 15 + React 19 + Tailwind 4 + Industrial Atelier `globals.css`
